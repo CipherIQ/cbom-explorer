@@ -478,6 +478,7 @@
             border: 1px solid var(--color-border);
             padding: 25px;
             text-align: center;
+            cursor: pointer;
             transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-normal);
         }
 
@@ -1867,6 +1868,12 @@
             border-radius: 8px;
             padding: 16px;
             text-align: center;
+            cursor: pointer;
+            transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+        }
+        .scan-summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
         }
         .scan-summary-card .card-value {
             font-size: 1.8em;
@@ -2452,19 +2459,19 @@
 
                 return `
                     <div class="status-cards">
-                        <div class="status-card">
+                        <div class="status-card" onclick="navigateToExplorer('all','SAFE')">
                             <h3>PQC SAFE</h3>
                             <div class="status-icon">🟢</div>
                             <div class="status-number status-safe">${safe}</div>
                             <div class="status-percentage status-safe">${safePercent}%</div>
                         </div>
-                        <div class="status-card">
+                        <div class="status-card" onclick="navigateToExplorer('all','TRANSITIONAL')">
                             <h3>TRANSITIONAL</h3>
                             <div class="status-icon">🟡</div>
                             <div class="status-number status-transitional">${transitional}</div>
                             <div class="status-percentage status-transitional">${transitionalPercent}%</div>
                         </div>
-                        <div class="status-card">
+                        <div class="status-card" onclick="navigateToExplorer('all','UNSAFE')">
                             <h3>UNSAFE</h3>
                             <div class="status-icon">🔴</div>
                             <div class="status-number status-unsafe">${unsafe}</div>
@@ -3382,6 +3389,7 @@
                 this.currentPage = 1;
                 this.pageSize = 21;
                 this.filterType = 'all';
+                this.pqcFilter = 'all';
                 this.searchTerm = '';
             }
 
@@ -3421,6 +3429,13 @@
                                 <option value="application" ${this.filterType === 'application' ? 'selected' : ''}>Applications</option>
                                 <option value="library" ${this.filterType === 'library' ? 'selected' : ''}>Libraries</option>
                             </select>
+                            <select id="explorer-pqc-filter" onchange="window.cbomExplorer.handlePqcFilter(event)">
+                                <option value="all" ${this.pqcFilter === 'all' ? 'selected' : ''}>All PQC Status</option>
+                                <option value="SAFE" ${this.pqcFilter === 'SAFE' ? 'selected' : ''}>Safe</option>
+                                <option value="TRANSITIONAL" ${this.pqcFilter === 'TRANSITIONAL' ? 'selected' : ''}>Transitional</option>
+                                <option value="UNSAFE" ${this.pqcFilter === 'UNSAFE' ? 'selected' : ''}>Unsafe</option>
+                                <option value="DEPRECATED" ${this.pqcFilter === 'DEPRECATED' ? 'selected' : ''}>Deprecated</option>
+                            </select>
                             <button onclick="window.cbomExplorer.exportFiltered()">📥 Export Filtered</button>
                         </div>
 
@@ -3428,6 +3443,7 @@
                             Showing ${filtered.length} of ${this.components.length} components
                             ${this.searchTerm ? ` matching "${this.searchTerm}"` : ''}
                             ${this.filterType !== 'all' ? ` (type: ${this.filterType})` : ''}
+                            ${this.pqcFilter !== 'all' ? ` (PQC: ${this.pqcFilter})` : ''}
                         </div>
 
                         <div class="components-grid" id="components-list">
@@ -3570,6 +3586,14 @@
                     filtered = filtered.filter(comp => {
                         const effectiveType = this.getEffectiveAssetType(comp);
                         return effectiveType === this.filterType;
+                    });
+                }
+
+                // Apply PQC status filter
+                if (this.pqcFilter !== 'all') {
+                    filtered = filtered.filter(comp => {
+                        const status = this.getPQCStatus(comp);
+                        return status === this.pqcFilter;
                     });
                 }
 
@@ -3728,6 +3752,12 @@
 
             handleFilter(event) {
                 this.filterType = event.target.value;
+                this.currentPage = 1;
+                this.render('explorer-content');
+            }
+
+            handlePqcFilter(event) {
+                this.pqcFilter = event.target.value;
                 this.currentPage = 1;
                 this.render('explorer-content');
             }
@@ -4711,6 +4741,16 @@ ${chainTree}</div>
             });
         });
 
+        /* ===== Navigate to Explorer with filters ===== */
+        function navigateToExplorer(type, pqcStatus) {
+            if (!window.cbomExplorer) return;
+            window.cbomExplorer.filterType = type || 'all';
+            window.cbomExplorer.pqcFilter = pqcStatus || 'all';
+            window.cbomExplorer.currentPage = 1;
+            showTab('explorer');
+            window.cbomExplorer.render('explorer-content');
+        }
+
         /* ===== Shared CBOM Loading ===== */
 
         /**
@@ -5145,27 +5185,27 @@ ${chainTree}</div>
                 const pqcClass = pqcScore >= 80 ? 'pqc-green' : pqcScore >= 50 ? 'pqc-yellow' : 'pqc-red';
 
                 document.getElementById('scan-summary-cards').innerHTML = `
-                    <div class="scan-summary-card">
+                    <div class="scan-summary-card" onclick="navigateToExplorer('all','all')">
                         <div class="card-value">${summary.totalComponents}</div>
                         <div class="card-label">Components</div>
                     </div>
-                    <div class="scan-summary-card">
+                    <div class="scan-summary-card" onclick="navigateToExplorer('certificate','all')">
                         <div class="card-value">${summary.certificates}</div>
                         <div class="card-label">Certificates</div>
                     </div>
-                    <div class="scan-summary-card">
+                    <div class="scan-summary-card" onclick="navigateToExplorer('algorithm','all')">
                         <div class="card-value">${summary.algorithms}</div>
                         <div class="card-label">Algorithms</div>
                     </div>
-                    <div class="scan-summary-card">
+                    <div class="scan-summary-card" onclick="navigateToExplorer('library','all')">
                         <div class="card-value">${summary.libraries}</div>
                         <div class="card-label">Libraries</div>
                     </div>
-                    <div class="scan-summary-card">
+                    <div class="scan-summary-card" onclick="navigateToExplorer('application','all')">
                         <div class="card-value">${summary.applications}</div>
                         <div class="card-label">Applications</div>
                     </div>
-                    <div class="scan-summary-card ${pqcClass}">
+                    <div class="scan-summary-card ${pqcClass}" onclick="showTab('dashboard')">
                         <div class="card-value">${pqcScore}%</div>
                         <div class="card-label">PQC Readiness</div>
                     </div>
